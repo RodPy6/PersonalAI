@@ -1,8 +1,8 @@
 import chatbot_db
 import ai_guidlines
 from google import genai
+from config import api_key
 from google.genai import types
-from important_variables import api_key
 
 
 def get_connection_to_api():

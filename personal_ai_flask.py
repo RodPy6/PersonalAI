@@ -1,20 +1,36 @@
-import os
+import config
 import chatbot_db
 import api_handling
+import central_intelligence
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 
 
 app = Flask(__name__)
-app.secret_key = os.getenv("NIKIFOROS_VIP_SECRET_KEY")
-app.config["SESSION_COOKIE_DOMAIN"] = ".nikiforos.vip"
+app.secret_key = config.FLASK_SECRET_KEY
+app.config["SESSION_COOKIE_DOMAIN"] = config.SESSION_COOKIE_DOMAIN
 app.config["SESSION_COOKIE_SECURE"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+PUBLIC_ENDPOINTS = {"monitor_service_health"}
 
 
 @app.before_request
 def protect_routes():
+    if request.endpoint in PUBLIC_ENDPOINTS:
+        return
     if not session.get("user_id"):
         return redirect("https://auth.nikiforos.vip/auth")
+
+
+@app.context_processor
+def context_processor():
+    theme = central_intelligence.fetch_theme()
+    return {"theme": theme}
+
+
+@app.route("/chatbot/monitor_service_health")
+def monitor_service_health():
+    return jsonify("OK"), 200
 
 
 @app.route("/")
@@ -24,7 +40,6 @@ def redirection():
 
 @app.route("/chatbot")
 def chatbot():
-    chatbot_db.create_database()
     sessions = chatbot_db.fetch_past_sessions(session["user_id"])
     preferences = chatbot_db.fetch_users_preferences_for_agent(session["user_id"])
     name, about = preferences if preferences else ("", "")
