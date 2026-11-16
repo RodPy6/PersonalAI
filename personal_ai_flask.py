@@ -1,6 +1,7 @@
 import config
 import chatbot_db
 import api_handling
+import nikiforos_i18n
 import central_intelligence
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 
@@ -13,6 +14,7 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 PUBLIC_ENDPOINTS = {"monitor_service_health"}
 
+nikiforos_i18n.init_app(app)
 
 @app.before_request
 def protect_routes():

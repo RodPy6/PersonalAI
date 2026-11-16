@@ -1,13 +1,13 @@
 import chatbot_db
 import ai_guidlines
 from google import genai
-from config import api_key
+from config import GEMINI_API_KEY
 from google.genai import types
 
 
 def get_connection_to_api():
     try:
-        client = genai.Client(api_key)
+        client = genai.Client(GEMINI_API_KEY)
         client.models.generate_content(model="gemini-2.5-flash", contents="test")
     except Exception as e:
         print(f"Error: {e}")
@@ -19,7 +19,7 @@ def get_connection_to_api():
 
 
 def set_up_agent():
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=GEMINI_API_KEY)
     return client
 
 
