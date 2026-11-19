@@ -5,6 +5,7 @@ import nikiforos_i18n
 import central_intelligence
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 
+from exceptions import DatabaseError
 
 app = Flask(__name__)
 app.secret_key = config.FLASK_SECRET_KEY
@@ -118,6 +119,20 @@ def delete_session():
     if chatbot_db.delete_session(session["user_id"], full_session_name):
         return "Το αρχείο διαγράφηκε επιτυχώς.", 200
     return "Αποτυχία διαγραφής από τη βάση δεδομένων.", 400
+
+
+@app.route("/chatbot/erase_user_data", methods=["DELETE"])
+def erase_user_data():
+
+    user_id = session.get("user_id")
+    if not isinstance(user_id, int):
+        return jsonify({"error": "Invalid user id."}), 400
+    try:
+        chatbot_db.erase_user_data(user_id)
+    except DatabaseError as e:
+        app.logger.exception(e)
+        return jsonify({"error": "Users data were not wiped from the AI database."}), 500
+    return jsonify({"success": True}), 200
 
 
 if __name__ == "__main__":

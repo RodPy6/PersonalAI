@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from datetime import datetime
+from exceptions import DatabaseError
 from contextlib import contextmanager
 
 
@@ -18,7 +19,7 @@ def get_database():
         connection.close()
 
 
-def fetch_past_sessions(user_id):
+def fetch_past_sessions(user_id: int):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -31,7 +32,7 @@ def fetch_past_sessions(user_id):
         return results
 
 
-def fetch_users_preferences_for_agent(user_id):
+def fetch_users_preferences_for_agent(user_id: int):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -44,7 +45,7 @@ def fetch_users_preferences_for_agent(user_id):
         return results
 
 
-def save_preferences(user_id, users_name, about_user):
+def save_preferences(user_id: int, users_name: str, about_user: str):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -67,7 +68,7 @@ def save_preferences(user_id, users_name, about_user):
     return True
 
 
-def create_new_session(user_id, session_name):
+def create_new_session(user_id: int, session_name: str):
     saved_at = datetime.now().strftime("%d-%m-%Y %H:%M")
     with get_database() as cursor:
 
@@ -80,7 +81,7 @@ def create_new_session(user_id, session_name):
     return session_id, session_name
 
 
-def update_session_history(user_id, session_id, session_history):
+def update_session_history(user_id: int, session_id: int, session_history: str):
     session_history = session_history if isinstance(session_history, str) else json.dumps(session_history)
     saved_at = datetime.now().strftime("%d-%m-%Y %H:%M")
 
@@ -93,7 +94,7 @@ def update_session_history(user_id, session_id, session_history):
     return True
 
 
-def fetch_session_history(user_id, session_id):
+def fetch_session_history(user_id: int, session_id: int):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -109,7 +110,7 @@ def fetch_session_history(user_id, session_id):
         return results[0]
 
 
-def delete_session(user_id, full_session_name):
+def delete_session(user_id: int, full_session_name: str):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -119,7 +120,7 @@ def delete_session(user_id, full_session_name):
     return True
 
 
-def fetch_session_name_by_id(user_id, session_id):
+def fetch_session_name_by_id(user_id: int, session_id: int):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -133,7 +134,7 @@ def fetch_session_name_by_id(user_id, session_id):
     return result[0]
 
 
-def get_max_session_id(user_id):
+def get_max_session_id(user_id: int):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -145,7 +146,7 @@ def get_max_session_id(user_id):
     return result[0] if result is not None and result[0] is not None else 0
 
 
-def fetch_discussion(user_id, session_id):
+def fetch_discussion(user_id: int, session_id: int):
     with get_database() as cursor:
 
         cursor.execute("""
@@ -158,7 +159,7 @@ def fetch_discussion(user_id, session_id):
         return json.loads(result[0])
 
 
-def save_or_update_discussion(user_id, session_id, session_discussion):
+def save_or_update_discussion(user_id: int, session_id: int, session_discussion: str):
     chat_exists = fetch_discussion(user_id, session_id)
     session_discussion = session_discussion if isinstance(session_discussion, str) else json.dumps(session_discussion)
 
@@ -178,14 +179,33 @@ def save_or_update_discussion(user_id, session_id, session_discussion):
 
 
 def erase_user_data(user_id: int):
-    with get_database() as cursor:
-        cursor.execute("""
-        DELETE FROM preferences_table WHERE user_id = ?
-        """, (user_id, ))
-        cursor.execute("""
-        DELETE FROM sessions_history_table WHERE user_id = ?
-        """, (user_id, ))
-        cursor.execute("""
-        DELETE FROM chat_display_table WHERE user_id = ?
-        """, (user_id, ))
-        return True
+    try:
+        with get_database() as cursor:
+            cursor.execute("""
+            DELETE
+            FROM
+                preferences_table
+            WHERE
+                user_id = ?
+            """, (user_id, ))
+
+            cursor.execute("""
+            DELETE
+            FROM
+                sessions_history_table
+            WHERE
+                user_id = ?
+            """, (user_id, ))
+
+            cursor.execute("""
+            DELETE
+            FROM
+                chat_display_table
+            WHERE
+                user_id = ?
+            """, (user_id, ))
+
+            return True
+
+    except Exception as e:
+        raise DatabaseError from e
