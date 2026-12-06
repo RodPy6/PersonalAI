@@ -3,9 +3,9 @@ import chatbot_db
 import api_handling
 import nikiforos_i18n
 import central_intelligence
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from exceptions import DatabaseError, OopsMyFaultError, APIError
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session, flash
 
-from exceptions import DatabaseError
 
 app = Flask(__name__)
 app.secret_key = config.FLASK_SECRET_KEY
@@ -30,6 +30,31 @@ def context_processor():
     theme = central_intelligence.fetch_theme()
     return {"theme": theme}
 
+
+@app.errorhandler(DatabaseError)
+def database_error(e):
+    app.logger.error(e)
+    flash(str(e), "error")
+    return redirect(url_for("chatbot"))
+
+
+@app.errorhandler(OopsMyFaultError)
+def oops_my_fault_error(e):
+    app.logger.error(e)
+    flash("Sorry, something went wrong!", "error")
+    return redirect(url_for("chatbot"))
+
+
+@app.errorhandler(APIError)
+def api_error(e):
+    app.logger.error(e)
+    flash(str(e), "error")
+    return redirect(url_for("chatbot"))
+
+
+@app.errorhandler(404)
+def not_found(e):
+    return render_template("404.html"), 404
 
 @app.route("/chatbot/monitor_service_health")
 def monitor_service_health():
@@ -69,12 +94,12 @@ def chat_now():
     session_id = session.get("session_id")
     user_id = session.get("user_id")
 
-    chat, session_id, response = api_handling.chat_with_agent(user_id, users_message, session_id)
+    session_id, response = api_handling.chat_with_agent(user_id, users_message, session_id)
     session["session_id"] = session_id
 
     whole_conversation = chatbot_db.fetch_discussion(session["user_id"], session_id)
     if len(whole_conversation) >= 10 and len(whole_conversation) % 10 == 0:
-        api_handling.summarise_session_history(user_id, session_id, chat)
+        api_handling.summarise_session_history(user_id, session_id)
 
     return jsonify({"response": response})
 

@@ -1,7 +1,9 @@
 import os
 
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+SUMMARISER = "0ZTEDSfqkK9DzSfnl1umqM0Lk5jamDElztzka87CFqY"
+
+AI_MODEL = os.environ.get("AI_MODEL")
 
 FLASK_SECRET_KEY = os.getenv("FLASK_SECRET_KEY")
 SESSION_COOKIE_DOMAIN = os.getenv("SESSION_COOKIE_DOMAIN")
