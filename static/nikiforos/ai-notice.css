@@ -1,0 +1,28 @@
+/* ---------- the notice about the small local model: a glass card that pops up above the message box ---------- */
+.ai-notice { position: absolute; left: 50%; bottom: calc(100% - 2px); z-index: 4; width: min(560px, calc(100% - 36px)); transform: translateX(-50%);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 16px 14px 16px 16px; border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04) 50%, rgba(255, 255, 255, .07)), rgba(12, 14, 16, .82);
+  -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(var(--accent-rgb), .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 4px rgba(var(--accent-rgb), .08), 0 24px 60px rgba(0, 0, 0, .6);
+  animation: ai-notice-in .5s cubic-bezier(.25, 1.35, .45, 1) both; }
+.ai-notice[hidden] { display: none; }
+.ai-notice.is-leaving { animation: ai-notice-out .22s ease-in both; }
+.theme-vice .ai-notice { background-color: rgba(14, 10, 30, .86); }
+.ai-notice::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+  background: rgba(14, 16, 18, .95); border-right: 1px solid rgba(var(--accent-rgb), .45); border-bottom: 1px solid rgba(var(--accent-rgb), .45); }
+.ai-notice__icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--accent);
+  background: rgba(var(--accent-rgb), .12); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35), 0 0 22px rgba(var(--accent-rgb), .25); }
+.ai-notice__icon svg { width: 20px; height: 20px; }
+.ai-notice__title { margin: 1px 0 4px; font-weight: 700; font-size: 14.5px; color: var(--ink); }
+.ai-notice__text { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-soft, var(--ink)); }
+.ai-notice__ok { margin-top: 12px; }
+.ai-notice__x { display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -2px 0 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: transparent; color: var(--ink-dim, var(--ink)); transition: background .2s, color .2s; }
+.ai-notice__x:hover { background: rgba(255, 255, 255, .1); color: var(--ink); }
+.ai-notice__x svg { width: 15px; height: 15px; }
+@keyframes ai-notice-in { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(.94); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes ai-notice-out { to { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.96); } }
+@media (max-width: 520px) { .ai-notice { gap: 11px; padding: 14px 12px 14px 13px; } .ai-notice__icon { width: 32px; height: 32px; border-radius: 10px; } }
+@media (prefers-reduced-motion: reduce) { .ai-notice, .ai-notice.is-leaving { animation: none; } }
+.ai-notice__sorry { margin-top: 8px; color: var(--ink-dim, var(--ink)); font-style: italic; }

@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{#
+  GET /chatbot — Personal AI on its own subdomain.
+  Context: name, about, sessions, has_active_session.
+
+  `sessions` comes from chatbot_db.fetch_past_sessions(). This template accepts any of:
+    - dicts/objects with .session_id and .session_name (or .name)
+    - tuples/lists: (session_id, session_name)
+    - plain strings (used as both id and name)
+  The delete button sends {"session_name": <name>} to /delete_session, as the route expects.
+  If your DB keys deletion on something else, change data-session-name below.
+#}
+{# where the auth app lives (log out, all apps). Set AUTH_URL in personal_ai_flask.py to change it. #}
+{% set AUTH = config.get("AUTH_URL", "https://nikiforos.vip") %}
+{% set current_id = session.get("session_id") %}
+{% set active = namespace(name=none) %}{# the name of the open conversation, found in the list below; shown at the top of the chat #}
+
+{% block title %}Niki.4Ø4.OS · nikiforos.vip{% endblock %}
+{% block body_class %}app-ai{% endblock %}
+{# the look follows the theme (base.html). The logo look adds the logo above the message box. #}
+{% set vice = theme is defined and theme == "vice" %}
+
+{% block head %}
+{# the chat's look: glass panels, message tools, the welcome screen (on top of the theme files) #}
+<link rel="stylesheet" href="{{ url_for('static', filename='nikiforos/ai-pro.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='nikiforos/ai-notice.css') }}">
+<script src="{{ url_for('static', filename='nikiforos/vendor/marked.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='nikiforos/vendor/purify.min.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="glow-lights glow-lights--ai" aria-hidden="true"><i></i><i></i><i></i></div>
+{# the assistant's picture next to its messages: the Niki.4Ø4.OS artwork, or your photo in Vice City #}
+{% set ai_avatar = url_for('static', filename='nikiforos/img/nikiforos.jpg') if vice else url_for('static', filename='nikiforos/img/niki404os-icon.webp') %}
+<div class="ai-shell" id="shell" data-avatar="{{ ai_avatar }}"
+     data-label-copy="{{ t("Αντιγραφή") }}" data-label-copied="{{ t("Αντιγράφηκε") }}" data-label-thinking="{{ t("Σκέφτεται") }}" data-label-code="{{ t("κώδικας") }}"
+     data-active="{{ 'true' if has_active_session else 'false' }}"
+     data-url-chat="{{ url_for('chat_now') }}"
+     data-url-messages="{{ url_for('get_full_conversation') }}"
+     data-url-new="{{ url_for('start_new_session') }}"
+     data-url-delete="{{ url_for('delete_session') }}"
+     data-url-prefs="{{ url_for('save_settings') }}">
+
+  {# ---------- sidebar: past sessions ---------- #}
+  <aside class="sidebar" id="sidebar" aria-label="{{ t("Συζητήσεις") }}">
+    <div class="sidebar__head">
+      {% if vice %}<a class="brand" href="{{ url_for('chatbot') }}">Niki.4Ø4.OS</a>
+      {% else %}<a class="brand" href="{{ url_for('chatbot') }}"><span class="brand__prompt" aria-hidden="true">&gt;</span>Niki.4Ø4.OS<span class="brand__cursor" aria-hidden="true"></span></a>{% endif %}
+      <button class="icon-btn menu-btn" type="button" data-nav-close aria-label="{{ t("Κλείσιμο μενού") }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <button class="btn btn--block btn--sm" type="button" id="new-chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      {{ t("Νέα συζήτηση") }}
+    </button>
+
+    {# find a past conversation by its name (ai-pro.js filters the list as you type) #}
+    {% if sessions %}
+    <label class="side-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="session-search" placeholder="{{ t("Αναζήτηση") }}" aria-label="{{ t("Αναζήτηση στις συζητήσεις") }}" autocomplete="off" spellcheck="false">
+    </label>
+    {% endif %}
+
+    <nav class="sessions" aria-labelledby="sessions-label">
+      <h2 class="label" id="sessions-label" style="padding: 0 6px; margin: 4px 0 0;">{{ t("Προηγούμενες") }}</h2>
+      {% if sessions %}
+      <ul id="session-list">
+        {% for s in sessions %}
+          {% if s is string %}
+            {% set sid, sname = s, s %}
+          {% elif s is mapping %}
+            {% set sid = s.get("session_id", s.get("id")) %}
+            {% set sname = s.get("session_name", s.get("name", sid)) %}
+          {% elif s.session_id is defined %}
+            {% set sid = s.session_id %}
+            {% set sname = s.session_name if s.session_name is defined else sid %}
+          {% else %}
+            {% set sid = s[0] %}
+            {% set sname = s[1] if s|length > 1 else s[0] %}
+          {% endif %}
+        {% if current_id is not none and current_id|string == sid|string %}{% set active.name = sname %}{% endif %}
+        <li class="session{% if current_id is not none and current_id|string == sid|string %} is-active{% endif %}">
+          <form method="post" action="{{ url_for('continue_session') }}">
+            <input type="hidden" name="session_id" value="{{ sid }}">
+            <button class="session__open" type="submit" title="{{ sname }}"
+                    {% if current_id is not none and current_id|string == sid|string %}aria-current="page"{% endif %}>{{ sname }}</button>
+          </form>
+          <button class="icon-btn session__del" type="button" data-session-name="{{ sname }}"
+                  data-session-id="{{ sid }}" aria-label="{{ t("Διαγραφή") }}: {{ sname }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>
+          </button>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="sessions__empty" id="session-none" hidden>{{ t("Καμία συζήτηση με αυτό το όνομα.") }}</p>
+      {% else %}
+      <p class="sessions__empty">{{ t("Δεν υπάρχουν ακόμα συζητήσεις.") }}</p>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar__foot">
+      <button class="nav-link nav-link--me" type="button" id="open-prefs">
+        <span class="me__badge" aria-hidden="true">{{ (name or "?")[:1]|upper }}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        {{ name if name else t("Πες μου για σένα") }}
+      </button>
+      <a class="nav-link" href="{{ AUTH }}/home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>
+        {{ t("Όλες οι εφαρμογές") }}
+      </a>
+      <form method="post" action="{{ AUTH }}/log_out" style="margin:0">
+        <button class="nav-link" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>
+          {{ t("Αποσύνδεση") }}
+        </button>
+      </form>
+    </div>
+  </aside>
+  <div class="scrim" data-nav-close></div>
+
+  {# ---------- chat ---------- #}
+  <main class="chat">
+    {% if not vice %}
+    <figure class="ops-art ops-art--chat ops-art--niki" aria-hidden="true">
+      <img src="{{ url_for('static', filename='nikiforos/img/niki404os.webp') }}" alt="" width="700" height="483">
+      <span class="ops-screen"></span>
+    </figure>
+    {% endif %}
+    <header class="chat__head">
+      <button class="icon-btn menu-btn" type="button" id="open-nav" aria-label="{{ t("Συζητήσεις") }}" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
+      <h1 class="chat__title" id="chat-title">{% if active.name %}{{ active.name }}{% elif has_active_session %}{{ t("Συνέχεια συζήτησης") }}{% else %}{{ t("Νέα συζήτηση") }}{% endif %}</h1>
+      <span class="chat__badge"><span class="chat__dot" aria-hidden="true"></span>Niki.4Ø4.OS</span>
+      <button class="icon-btn chat__new" type="button" data-new-chat aria-label="{{ t("Νέα συζήτηση") }}" title="{{ t("Νέα συζήτηση") }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h8"/><path d="M16.500 3.500a2.100 2.100 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>
+      </button>
+    </header>
+
+    <section class="messages" id="messages" aria-live="polite" aria-label="{{ t("Μηνύματα") }}">
+      <div class="messages__inner" id="messages-inner">
+        <div class="empty" id="empty"{% if has_active_session %} hidden{% endif %}>
+          <div class="empty__in">
+            <figure class="empty__orb" aria-hidden="true"><img src="{{ ai_avatar }}" alt="" width="256" height="256"></figure>
+            <p class="empty__hello"><span data-hello data-morning="{{ t("Καλημέρα") }}" data-evening="{{ t("Καλησπέρα") }}">{{ t("Γεια σου") }}</span>{% if name %}, {{ name }}{% endif %}</p>
+            <p class="title">{{ t("Τι σκέφτεσαι") }}{{ "?" if lang == "en" else ";" }}</p>
+            <p class="lede">{{ t("Ρώτα ό,τι θες.") }} {% if not about %}{{ t("Αν μου πεις λίγα πράγματα για σένα, οι απαντήσεις θα σου ταιριάζουν καλύτερα.") }}{% endif %}</p>
+            {# four ways to start: a click puts the opening words in the message box, ready to finish (ai-pro.js) #}
+            <div class="prompts">
+              <button class="prompt" type="button" data-prompt="{{ t("Εξήγησέ μου με απλά λόγια: ") }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.600 10.800c.6.500 1 1.200 1.100 2h5c.1-.8.5-1.500 1.100-2A6 6 0 0 0 12 3z"/></svg>
+                <b>{{ t("Εξήγησέ μου κάτι") }}</b><span>{{ t("με απλά λόγια") }}</span>
+              </button>
+              <button class="prompt" type="button" data-prompt="{{ t("Γράψε μου ένα email για ") }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h8"/><path d="M16.500 3.500a2.100 2.100 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>
+                <b>{{ t("Γράψε για μένα") }}</b><span>{{ t("email, μήνυμα, κείμενο") }}</span>
+              </button>
+              <button class="prompt" type="button" data-prompt="{{ t("Βοήθησέ με με αυτόν τον κώδικα:") }}&#10;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.500 5-3 14"/></svg>
+                <b>{{ t("Βοήθεια με κώδικα") }}</b><span>{{ t("bug, ιδέα, έλεγχος") }}</span>
+              </button>
+              <button class="prompt" type="button" data-prompt="{{ t("Δώσε μου ιδέες για ") }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/><circle cx="12" cy="12" r="2.500"/></svg>
+                <b>{{ t("Δώσε μου ιδέες") }}</b><span>{{ t("σχέδια, ονόματα, λύσεις") }}</span>
+              </button>
+            </div>
+            {% if not about %}<p><button class="btn btn--ghost btn--sm" type="button" data-open-prefs style="margin-top:18px">{{ t("Πες μου για σένα") }}</button></p>{% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {# pops up from behind the composer: "thinking" loops while the AI works on a reply,
+       then "speaking" plays for two seconds when the reply arrives #}
+    <img class="ai-cameo" id="ai-cameo" alt="" aria-hidden="true" hidden
+         data-thinking="{{ url_for('static', filename='nikiforos/img/nikiforos-thinking.webp') }}"
+         data-src="{{ url_for('static', filename='nikiforos/img/nikiforos-cameo.webp') }}">
+
+    <div class="composer">
+      <button class="to-bottom" type="button" id="to-bottom" hidden aria-label="{{ t("Στο τελευταίο μήνυμα") }}" title="{{ t("Στο τελευταίο μήνυμα") }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m5 12 7 7 7-7"/></svg>
+      </button>
+      {# ---------- the notice: pops up (with a short "blip") the first time the message box is clicked
+           on each visit, and stays until it is closed (ai-pro.js) ---------- #}
+      <div class="ai-notice" id="ai-notice" role="dialog" aria-modal="false" aria-labelledby="ai-notice-title" aria-describedby="ai-notice-text" hidden>
+        <span class="ai-notice__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/><path d="M10 10h4v4h-4z"/></svg>
+        </span>
+        <div class="ai-notice__body">
+          <p class="ai-notice__title" id="ai-notice-title">{{ t("Πριν ξεκινήσεις") }}</p>
+          <p class="ai-notice__text" id="ai-notice-text">{{ t("Το Niki.4Ø4.OS τρέχει σε ένα μικρό τοπικό μοντέλο λόγω της περιορισμένης RAM του server, οπότε οι απαντήσεις μπορεί να ακούγονται αφύσικες ή να πάνε σε απρόσμενες κατευθύνσεις.") }}</p>
+          <p class="ai-notice__text ai-notice__sorry">{{ t("Συγγνώμη για την κακή εμπειρία με το chatbot, αλλά το hardware μου είναι ήδη υπό μεγάλη πίεση.") }}</p>
+          <button class="btn btn--sm ai-notice__ok" type="button" data-notice-close>{{ t("Εντάξει") }}</button>
+        </div>
+        <button class="ai-notice__x" type="button" data-notice-close aria-label="{{ t("Κλείσιμο") }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <form class="glass" id="composer">
+        <label class="sr-only" for="message">{{ t("Μήνυμα") }}</label>
+        <textarea id="message" name="message" rows="1" placeholder="{{ t("Γράψε ένα μήνυμα…") }}" autocomplete="off" required></textarea>
+        <button class="btn send" type="submit" aria-label="{{ t("Αποστολή") }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+        </button>
+      </form>
+      <p class="composer__note">{{ t("Enter για αποστολή · Shift + Enter για νέα γραμμή") }}</p>
+      <p class="composer__note composer__note--legal">{{ t("Το AI μπορεί να κάνει λάθη,") }} <span>{{ t("ακόμα κι αν ο developer του δεν κάνει ποτέ.") }}</span></p>
+    </div>
+  </main>
+</div>
+
+{# ---------- preferences ---------- #}
+<dialog class="modal glass" id="prefs" aria-labelledby="prefs-title">
+  <span class="modal__grab" aria-hidden="true"></span>
+  <div class="modal__head">
+    <h2 class="title" id="prefs-title">{{ t("Πες μου για σένα") }}</h2>
+    <button class="icon-btn" type="button" data-close-prefs aria-label="{{ t("Κλείσιμο") }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <form class="form" id="prefs-form" method="dialog" style="margin-top: 10px">
+    <p class="lede" style="margin-top:-6px">{{ t("Το AI τα χρησιμοποιεί σε κάθε συζήτηση.") }}</p>
+    <div class="field">
+      <label for="users_name">{{ t("Πώς να σε λέω;") }}</label>
+      <input class="input" id="users_name" name="users_name" type="text" value="{{ name }}" autocomplete="given-name">
+    </div>
+    <div class="field">
+      <label for="about_user">{{ t("Για σένα") }}</label>
+      <textarea class="textarea" id="about_user" name="about_user" rows="5"
+                placeholder="{{ t("Τι δουλειά κάνεις, τι σε ενδιαφέρει, πώς θες να σου απαντάω…") }}">{{ about }}</textarea>
+    </div>
+    <div class="modal__actions">
+      <button class="btn btn--ghost btn--sm" type="button" value="cancel" data-close-prefs>{{ t("Άκυρο") }}</button>
+      <button class="btn btn--sm" type="submit">{{ t("Αποθήκευση") }}</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='nikiforos/personal_ai.js') }}" defer></script>
+<script src="{{ url_for('static', filename='nikiforos/ai-pro.js') }}" defer></script>
+<script src="{{ url_for('static', filename='nikiforos/ai-notice.js') }}" defer></script>
+{% endblock %}
