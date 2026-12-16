@@ -13,4 +13,4 @@ COPY . .
 
 EXPOSE 5001
 
-CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:5001", "personal_ai_flask:app"]
+CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:5001", "--timeout",  "150", "personal_ai_flask:app"]
