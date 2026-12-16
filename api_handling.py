@@ -7,7 +7,7 @@ from exceptions import APIError, OopsMyFaultError
 
 def chat_with_niki404os(message: str):
     try:
-        response = requests.post("http://localhost:11434/api/chat",
+        response = requests.post(config.OLLAMA_URL,
                                     json={
                                         "model": config.AI_MODEL,
                                         "messages": [{"role": "user",

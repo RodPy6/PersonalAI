@@ -1,4 +1,5 @@
 import json
+import config
 import sqlite3
 from datetime import datetime
 from exceptions import DatabaseError
@@ -7,7 +8,7 @@ from contextlib import contextmanager
 
 @contextmanager
 def get_database():
-    connection = sqlite3.connect(f"/home/ego/PersonalAI/PersonalChatbotDataBase", check_same_thread=False)
+    connection = sqlite3.connect(config.CHATBOT_DB_PATH, check_same_thread=False)
     cursor = connection.cursor()
 
     cursor.execute("""PRAGMA foreign_keys=ON;""")
